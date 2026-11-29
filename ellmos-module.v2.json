@@ -24,6 +24,9 @@
     "cli",
     "workflow"
   ],
+  "ui": {
+    "agent_only": true
+  },
   "state": {
     "ownership": "external",
     "location": "project"
