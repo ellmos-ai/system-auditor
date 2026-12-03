@@ -97,9 +97,20 @@ class Config:
         if not path:
             return self
 
+        return self.for_domain_path(path)
+
+    def for_domain_path(self, path: str | Path) -> Config:
+        """Copy with ``<domain>`` resolved to the path actually being audited."""
+        domain_path = str(path)
+
         def _fill(entries: list[dict]) -> list[dict]:
             return [
-                {**entry, "target": str(entry.get("target", "")).replace(DOMAIN_PLACEHOLDER, path)}
+                {
+                    **entry,
+                    "target": str(entry.get("target", "")).replace(
+                        DOMAIN_PLACEHOLDER, domain_path
+                    ),
+                }
                 for entry in entries
             ]
 

@@ -56,6 +56,103 @@ def test_discover_resolves_configured_domain_and_names_missing_store(tmp_path, c
     assert "configured but not present: decision domain-decisions -> " in plain
 
 
+def test_discover_domain_path_resolves_sources_for_each_unicode_domain(tmp_path, capsys):
+    domains = [
+        ("steuerung", "steuerung-äöü", "Prüfregel für die Steuerung äöü"),
+        ("vergleich", "vergleich-öäü", "Prüfregel für den Vergleich öäü"),
+    ]
+    configured_domains = []
+    for name, folder, rule_text in domains:
+        area = tmp_path / folder
+        area.mkdir()
+        (area / "AUDIT-FOCUS.md").write_text(rule_text, encoding="utf-8")
+        (area / "DECISIONS.md").write_text(f"Entscheidung: {rule_text}", encoding="utf-8")
+        configured_domains.append({"name": name, "path": str(area)})
+
+    config_path = _write_config(
+        tmp_path,
+        auditor="pytest",
+        domains=configured_domains,
+        policy_stores=[
+            {"name": "domain-rules", "kind": "file", "target": "<domain>/AUDIT-FOCUS.md"}
+        ],
+        decision_stores=[
+            {"name": "domain-decisions", "kind": "file", "target": "<domain>/DECISIONS.md"}
+        ],
+    )
+
+    for name, folder, _rule_text in domains:
+        area = tmp_path / folder
+        policy = area / "AUDIT-FOCUS.md"
+        decision = area / "DECISIONS.md"
+        assert "Prüfregel" in policy.read_text(encoding="utf-8")
+        assert "Entscheidung" in decision.read_text(encoding="utf-8")
+
+        invocations = [
+            ["--domain-path", str(area)],
+            ["--domain", name, "--domain-path", str(area)],
+        ]
+        for context in invocations:
+            rc = cli.main([
+                "--config", str(config_path), "--json", "discover", *context
+            ])
+            payload = json.loads(capsys.readouterr().out)
+            assert rc == 0
+            assert payload["tier"] == "configured"
+            assert payload["evidence_capable"] is True
+            assert [Path(target) for target in payload["policy"]] == [policy]
+            assert [Path(target) for target in payload["decision"]] == [decision]
+
+
+def test_discover_normalizes_relative_domain_path_for_sources(tmp_path, monkeypatch, capsys):
+    domain = tmp_path / "steuerung-äöü"
+    domain.mkdir()
+    policy = domain / "AUDIT-FOCUS.md"
+    policy.write_text("Prüfregel", encoding="utf-8")
+    config_path = _write_config(
+        tmp_path,
+        domains=[{"name": "steuerung", "path": str(domain)}],
+        policy_stores=[
+            {"name": "domain-rules", "kind": "file", "target": "<domain>/AUDIT-FOCUS.md"}
+        ],
+    )
+    monkeypatch.chdir(tmp_path)
+
+    rc = cli.main([
+        "--config", str(config_path), "--json", "discover",
+        "--domain-path", "steuerung-äöü",
+    ])
+
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert [Path(target) for target in payload["policy"]] == [policy]
+
+
+def test_discover_rejects_domain_and_domain_path_mismatch(tmp_path, capsys):
+    configured = tmp_path / "steuerung-äöü"
+    supplied = tmp_path / "vergleich-öäü"
+    configured.mkdir()
+    supplied.mkdir()
+    config_path = _write_config(
+        tmp_path,
+        auditor="pytest",
+        domains=[{"name": "steuerung", "path": str(configured)}],
+        policy_stores=[
+            {"name": "domain-rules", "kind": "file", "target": "<domain>/AUDIT-FOCUS.md"}
+        ],
+    )
+
+    rc = cli.main([
+        "--config", str(config_path), "--json", "discover",
+        "--domain", "steuerung", "--domain-path", str(supplied),
+    ])
+    captured = capsys.readouterr()
+
+    assert rc == 1
+    assert "target context mismatch" in captured.err
+    assert captured.out == ""
+
+
 def test_discover_domain_path_still_accepts_unconfigured_areas(tmp_path, capsys):
     domain = tmp_path / "ad-hoc"
     domain.mkdir()
