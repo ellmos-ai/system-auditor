@@ -2,6 +2,8 @@
   "schema": "ellmos.module.v2",
   "id": "system-auditor",
   "display_name": "system-auditor",
+  "description": "Evidence-based system audits across several machines with meta bundling: collects findings in stages, gives one current answer per window and guards against write races.",
+  "description_i18n": {"de": "Belegbasierte Prüfungen über mehrere Rechner mit Bündelung auf Metaebene: sammelt Befunde in Stufen, liefert je Zeitfenster eine aktuelle Antwort und schützt vor Schreibkonflikten.", "en": "Evidence-based system audits across several machines with meta bundling: collects findings in stages, gives one current answer per window and guards against write races."},
   "category": "control",
   "kind": "workflow",
   "status": "development",
