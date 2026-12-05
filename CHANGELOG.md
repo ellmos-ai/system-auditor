@@ -72,6 +72,8 @@ Pfad B Discoverability, Visuelle Architektur, ASCII-Vier-Sichten-Topologie, Bili
 
 ### Geaendert
 
+- **Konfigurierte `discover`-Quellen folgen dem geprüften Domänenpfad (T-20261203-217375932):** `discover --domain-path` löst `<domain>` in Regel- und Entscheidungsquellen für genau den übergebenen Pfad auf. Bei widersprüchlichem `--domain` und `--domain-path` wird die Kombination ausdrücklich abgelehnt. Tests decken zwei getrennte Domänen mit echten Umlauten ab.
+
 - **Unlesbare Berichte und Fragment-/Zeilen-Locators gehen nicht mehr still verloren (`report.py`, `meta.py`, `compare.py`, `cli.py`):**
   `list_reports`, `next_domain`, `plan_all`/`plan_metas` und `current_single_audits` nehmen optional `unreadable=` entgegen und sammeln dort audit-benannte Dateien, deren Inhalt nicht lesbar ist (OneDrive-Online-Platzhalter, Errno 22); `meta-plan`, `next-domain` und `reports` nennen sie als `unavailable`, der Rest des Plans läuft weiter. Ist das Meta-Artefakt eines Schlüssels selbst unlesbar, plant `plan_metas` `ACTION_BLOCKED` statt `create`, und `write_meta` überschreibt es nicht. `#fragment` und abschließendes `:zeile` (`:von-bis`) gelten im Vergleich als Ort innerhalb der Datei: `clean: [datei]` widerspricht einem Fund an `datei#x` (inverse statt unverifiable), `coverage: [datei]` deckt ihn ab. Neue API: `inspect_report`, `UnreadableReport`, `ACTION_BLOCKED`; Vorlage und Locator-Formate unverändert. Muster P4 (T-20261101-652385135).
 - **PEP 621 Standard-Metadaten & Test-Härtung (`pyproject.toml`, `.gitignore`):**

@@ -215,12 +215,41 @@ def cmd_stale(args: argparse.Namespace) -> int:
 
 def cmd_discover(args: argparse.Namespace) -> int:
     config = _config(args)
-    if args.domain:
-        config = config.for_domain(args.domain)
-    path = args.domain_path or config.domain_path(args.domain or "")
+    domain_path = args.domain_path or ""
+    configured_path = config.domain_path(args.domain) if args.domain else ""
+    if args.domain and not configured_path:
+        if domain_path:
+            print(
+                f"ERROR: --domain {args.domain!r} has no configured path; "
+                f"cannot pair it with --domain-path {domain_path!r}",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "ERROR: give --domain-path, or --domain with a configured path",
+                file=sys.stderr,
+            )
+        return 1
+    if args.domain and domain_path and not _same_domain_path(
+        configured_path, domain_path
+    ):
+        print(
+            f"ERROR: --domain {args.domain!r} maps to {configured_path!r}, "
+            f"but --domain-path selects {domain_path!r}; target context mismatch",
+            file=sys.stderr,
+        )
+        return 1
+
+    path = domain_path or configured_path
     if not path:
         print("ERROR: give --domain-path, or --domain with a configured path", file=sys.stderr)
         return 1
+    try:
+        path = _normalise_domain_path(path)
+    except (OSError, RuntimeError) as exc:
+        print(f"ERROR: cannot resolve domain path {path!r}: {exc}", file=sys.stderr)
+        return 1
+    config = config.for_domain_path(path)
     result = discover(
         path,
         policy_stores=config.policy_stores,
@@ -239,6 +268,21 @@ def cmd_discover(args: argparse.Namespace) -> int:
         args.json,
     )
     return 0
+
+
+def _normalise_domain_path(path: str) -> str:
+    """Return the platform-native absolute path used by discovery and stores."""
+    return str(Path(path).expanduser().resolve(strict=False))
+
+
+def _same_domain_path(configured: str, supplied: str) -> bool:
+    """Compare two domain paths after platform-native normalization."""
+    try:
+        configured_path = _normalise_domain_path(configured)
+        supplied_path = _normalise_domain_path(supplied)
+    except (OSError, RuntimeError):
+        return False
+    return os.path.normcase(configured_path) == os.path.normcase(supplied_path)
 
 
 def _add_grid_args(parser: argparse.ArgumentParser) -> None:
